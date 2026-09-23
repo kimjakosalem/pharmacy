@@ -1358,6 +1358,10 @@ select option{background:var(--bg3)}
         <input type="date" id="payFilterTo" oninput="renderPayables()" title="To date">
         <button class="btn btn-ghost btn-xs" onclick="clearPayFilter()" title="Clear filters"><i class="ti ti-x"></i></button>
       </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;margin-bottom:9px;padding:8px 10px;background:var(--bg3);border-radius:var(--r)">
+        <span style="color:var(--text2)">Total still owed <span id="payOpenNote" style="font-weight:400;color:var(--text3)"></span></span>
+        <span id="payOpenTotal" style="font-family:var(--mono)" class="c-neg">PHP 0.00</span>
+      </div>
       <div class="elist" style="max-height:400px" id="payList"></div>
       <div id="payArchiveContainer"></div>
     </div>
@@ -4610,6 +4614,13 @@ window.renderPayables=async function(){
   const active=list.filter(p=>p.status!=='paid').sort(dueSort);
   const archived=list.filter(p=>p.status==='paid').sort(sortFn);
   const cnt=document.getElementById('payListCount'); if(cnt) cnt.textContent=`${active.length} open · ${archived.length} archived`;
+  // Total still owed = the open rows as listed. It tracks the filter deliberately (filter by
+  // supplier and you get that supplier's balance), so it says "of those shown" when one is on,
+  // otherwise the figure looks wrong to anyone who forgot a filter was set.
+  const openTotal=active.reduce((a,p)=>a+(parseFloat(p.amount)||0),0);
+  const totEl=document.getElementById('payOpenTotal'); if(totEl) totEl.textContent=fmt(openTotal);
+  const noteEl=document.getElementById('payOpenNote');
+  if(noteEl) noteEl.textContent=(payFilter.q||payFilter.from||payFilter.to)?'(of those shown)':'';
   el.innerHTML=active.length?active.map(payRowHtml).join(''):'<div class="empty"><i class="ti ti-building-bank"></i>No open payables</div>';
   if(arEl){
     // Active search/filter forces the archive open so matching paid entries are visible.
@@ -5024,8 +5035,12 @@ window.reorderAddGroupToOrder=function(gi){
 
 // ── Version & changelog ──
 // Bump APP_VERSION and prepend a CHANGELOG entry on every edit batch.
-const APP_VERSION='v5.77';
+const APP_VERSION='v5.78';
 const CHANGELOG=[
+  {v:'v5.78', date:'2026-09-23', notes:[
+    'Payables log now shows "Total still owed" above the list — the sum of every open payable, so the outstanding balance is readable at a glance instead of having to add the rows up by hand',
+    'It follows the search and date filters, so filtering by one supplier gives you the balance owed to that supplier alone; when a filter is on the label says "(of those shown)" so a filtered figure is never mistaken for the full total'],
+  },
   {v:'v5.77', date:'2026-09-15', notes:[
     'Payables log: open payables are now sorted by DUE DATE with the nearest deadline at the top, instead of newest-entered first. Each open row shows its due date and a colour chip — red when overdue, amber when due within 7 days, green otherwise',
     'A payable with no due date (a COD delivery, a bill) counts as due on receipt, so it sits at the top with the oldest first. The Paid archive still lists newest first'],
