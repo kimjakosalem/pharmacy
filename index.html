@@ -4213,8 +4213,33 @@ window.selectPayMode=function(mode){
   });
 };
 
-window.checkout=function(){
+// v5.79: a sale must never land on a shift that has already been closed. On 2026-11-08 the
+// morning shift was saved at 3:00 PM, but a device still had it selected (curShift is ALSO set by
+// the Morning/Evening buttons on the Shift tab), so PHP ~1,430 of evening sales (8:42-9:36 PM) went
+// into the closed morning drawer: morning showed short 1,428.50, evening only +380.45. Backdating
+// (posBackdate) is the owner's deliberate path into a past shift and is left alone.
+async function saleShiftOk(){
+  if(posBackdate) return true;
+  const s=await getShift(curShift);
+  if(!s.saved) return true;
+  const name=n=>n===1?'Morning':'Evening';
+  const other=curShift===1?2:1;
+  const o=other===2?await getShift(2):null;      // the next shift is tonight's evening; after evening it's tomorrow
+  if(o && (o.startCash||0)>0 && !o.saved){
+    if(confirm(`The ${name(curShift)} shift is already CLOSED (saved ${s.savedAt||''}).\n\nRecord this sale on the open Evening shift instead?`)){
+      selShift(2); if(session) session.shift=2;
+      toast('Now selling on the Evening shift','ok');
+      return true;
+    }
+    return false;
+  }
+  toast(`${name(curShift)} shift is closed (saved ${s.savedAt||''}). Log in to open the next shift before selling.`,'err');
+  return false;
+}
+
+window.checkout=async function(){
   if(!cart.length)return;
+  if(!(await saleShiftOk())) return;
   const total=cartTotalValue();
   if(payMode==='cash'){ openNumpad('cash',{total},'Cash Received','Complete'); }   // ask for cash → show change
   else finalizeSale(total, null);
@@ -5035,8 +5060,12 @@ window.reorderAddGroupToOrder=function(gi){
 
 // ── Version & changelog ──
 // Bump APP_VERSION and prepend a CHANGELOG entry on every edit batch.
-const APP_VERSION='v5.78';
+const APP_VERSION='v5.79';
 const CHANGELOG=[
+  {v:'v5.79', date:'2026-11-10', notes:[
+    'A sale can no longer be recorded on a shift that has already been closed. On 11-08 the morning shift was saved at 3:00 PM, but a device still had Morning selected, so about PHP 1,430 of evening sales went into the closed morning drawer. The morning shift showed short PHP 1,428.50 and the evening shift only +380.45',
+    'At checkout, if the selected shift is closed and the Evening shift is open, the POS asks to record the sale on the Evening shift instead. If no open shift is available, the sale is refused with a message to log in to the next shift. Owner backdating into a past day works as before'],
+  },
   {v:'v5.78', date:'2026-09-23', notes:[
     'Payables log now shows "Total still owed" above the list — the sum of every open payable, so the outstanding balance is readable at a glance instead of having to add the rows up by hand',
     'It follows the search and date filters, so filtering by one supplier gives you the balance owed to that supplier alone; when a filter is on the label says "(of those shown)" so a filtered figure is never mistaken for the full total'],
