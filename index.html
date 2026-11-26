@@ -821,7 +821,7 @@ select option{background:var(--bg3)}
     <div class="fg fg3" style="margin-top:14px">
       <div class="field"><label>SKU / ID</label><input type="text" id="pSku" placeholder="e.g. MED-001"></div>
       <div class="field fc" style="grid-column:2/-1"><label>Product Name</label><input type="text" id="pName" placeholder="e.g. Amoxicillin 500mg" oninput="checkMrpCap()"></div>
-      <div class="field"><label>Category</label><input type="text" id="pCategory" list="catList" placeholder="Select or type..." autocomplete="off" onchange="applyCategoryMarkup()"><datalist id="catList"></datalist><div id="catMarkupHint" style="font-size:10px;color:var(--teal);margin-top:3px"></div></div>
+      <div class="field"><label>Category</label><select id="pCategory" onchange="applyCategoryMarkup()"><option value="">— Select category —</option></select><div id="catMarkupHint" style="font-size:10px;color:var(--teal);margin-top:3px"></div></div>
       <div class="field"><label>Cost (PHP)</label><input type="number" id="pCost" placeholder="0.00" step="0.01" oninput="onCostInput()"></div>
       <div class="field"><label>Selling Price (PHP)</label><input type="number" id="pPrice" placeholder="0.00" step="0.01" oninput="onPriceInput()"></div>
       <div class="field"><label>Margin %</label><input type="text" id="pMarginPct" placeholder="auto" readonly style="color:var(--teal)"></div>
@@ -3348,10 +3348,24 @@ window.onPriceInput=function(){ priceAutoSet=false; calcMargin(); };
 
 // Category dropdown: categories DB first, falling back to distinct product categories.
 function populateCategoryList(){
-  const dl=document.getElementById('catList'); if(!dl)return;
+  const sel=document.getElementById('pCategory'); if(!sel)return;
   let names=categories.map(c=>c.name);
   if(!names.length) names=[...new Set(allProducts.map(p=>p.category).filter(Boolean))].sort();
-  dl.innerHTML=names.map(c=>`<option value="${c.replace(/"/g,'&quot;')}">`).join('');
+  const keep=sel.value;           // a refresh must not wipe what the user already picked
+  sel.innerHTML='<option value="">— Select category —</option>'
+    +names.map(c=>`<option value="${c.replace(/"/g,'&quot;')}">${c.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</option>`).join('');
+  setCategoryValue(keep);
+}
+// A <select> silently shows blank when asked for a value it has no option for, so a product whose
+// category is not in the list (deleted/renamed category, odd legacy text) would lose it on save.
+// Add a one-off option for it instead.
+function setCategoryValue(v){
+  const sel=document.getElementById('pCategory'); if(!sel)return;
+  v=(v||'').trim();
+  if(v && ![...sel.options].some(o=>o.value===v)){
+    const o=document.createElement('option'); o.value=v; o.textContent=v+' (not in category list)'; sel.appendChild(o);
+  }
+  sel.value=v;
 }
 
 function renderProductTable(prods){
@@ -3857,7 +3871,7 @@ window.editProduct=async function(id){
   setSuppliersFromString(p.suppliers,p.supplierCosts);
   document.getElementById('supSearch').value=''; document.getElementById('supSearchResults').innerHTML='';
   document.getElementById('pName').value=p.name||'';
-  document.getElementById('pCategory').value=p.category||'';
+  setCategoryValue(p.category||'');
   document.getElementById('pCost').value=p.cost||'';
   document.getElementById('pPrice').value=p.price||'';
   document.getElementById('pInventory').value=p.inventory||'';
@@ -5060,8 +5074,12 @@ window.reorderAddGroupToOrder=function(gi){
 
 // ── Version & changelog ──
 // Bump APP_VERSION and prepend a CHANGELOG entry on every edit batch.
-const APP_VERSION='v5.79';
+const APP_VERSION='v5.80';
 const CHANGELOG=[
+  {v:'v5.80', date:'2026-11-26', notes:[
+    'Edit Product: Category is now a real dropdown. It used to be a type-ahead box that only suggested options matching the text already in it, so a product set to "Consignment" showed nothing else to pick. The dropdown always lists every category, with the product\'s current one selected',
+    'A product whose category is no longer in the category list keeps it (shown as "(not in category list)") instead of losing it on save; new categories are added under Settings → Categories'],
+  },
   {v:'v5.79', date:'2026-11-10', notes:[
     'A sale can no longer be recorded on a shift that has already been closed. On 11-08 the morning shift was saved at 3:00 PM, but a device still had Morning selected, so about PHP 1,430 of evening sales went into the closed morning drawer. The morning shift showed short PHP 1,428.50 and the evening shift only +380.45',
     'At checkout, if the selected shift is closed and the Evening shift is open, the POS asks to record the sale on the Evening shift instead. If no open shift is available, the sale is refused with a message to log in to the next shift. Owner backdating into a past day works as before'],
