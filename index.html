@@ -1726,6 +1726,11 @@ window.loginKey=function(k){
 };
 function openShiftStep(u){
   pendingUser=u;
+  // Owner login skips the Start Shift screen entirely (owner's instruction 2026-12-02). The owner is
+  // never asked for starting cash and never becomes the shift's cashier (see startSession), so the
+  // screen only asked which shift to look at - pick it from the clock, same default the screen used.
+  // The Shift tab still switches shifts.
+  if(u.role==='owner'){ loginShift=new Date().getHours()<15?1:2; startSession(); return; }
   document.getElementById('loginStep1').style.display='none';
   document.getElementById('loginStep2').style.display='block';
   document.getElementById('loginWho').textContent=`${u.name} · ${u.role.toUpperCase()}`;
@@ -5074,8 +5079,12 @@ window.reorderAddGroupToOrder=function(gi){
 
 // ── Version & changelog ──
 // Bump APP_VERSION and prepend a CHANGELOG entry on every edit batch.
-const APP_VERSION='v5.80';
+const APP_VERSION='v5.81';
 const CHANGELOG=[
+  {v:'v5.81', date:'2026-12-02', notes:[
+    'Owner login no longer shows the Start Shift screen. After the PIN the app opens straight away on the current shift (Morning before 3 PM, Evening after); switch shifts in the Shift tab as before',
+    'Staff logins are unchanged: they still pick their shift and enter the starting cash'],
+  },
   {v:'v5.80', date:'2026-11-26', notes:[
     'Edit Product: Category is now a real dropdown. It used to be a type-ahead box that only suggested options matching the text already in it, so a product set to "Consignment" showed nothing else to pick. The dropdown always lists every category, with the product\'s current one selected',
     'A product whose category is no longer in the category list keeps it (shown as "(not in category list)") instead of losing it on save; new categories are added under Settings → Categories'],
